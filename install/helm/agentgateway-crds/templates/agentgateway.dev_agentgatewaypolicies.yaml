@@ -1996,11 +1996,12 @@ spec:
                 x-kubernetes-list-type: atomic
                 x-kubernetes-validations:
                 - message: targetRefs may only reference Gateway, HTTPRoute, XListenerSet,
-                    Service, or AgentgatewayBackend resources
+                    Service, AgentgatewayBackend, or InferencePool resources
                   rule: self.all(r, (r.kind == 'Service' && r.group == '') || (r.kind
                     == 'AgentgatewayBackend' && r.group == 'agentgateway.dev') ||
                     (r.kind in ['Gateway', 'HTTPRoute'] && r.group == 'gateway.networking.k8s.io')
-                    || (r.kind == 'XListenerSet' && r.group == 'gateway.networking.x-k8s.io'))
+                    || (r.kind == 'XListenerSet' && r.group == 'gateway.networking.x-k8s.io')
+                    || (r.kind == 'InferencePool' && r.group == 'inference.networking.k8s.io'))
                 - message: Only one Kind of targetRef can be set on one policy
                   rule: self.all(l1, !self.exists(l2, l1.kind != l2.kind))
               targetSelectors:
@@ -2051,11 +2052,12 @@ spec:
                 type: array
                 x-kubernetes-validations:
                 - message: targetRefs may only reference Gateway, HTTPRoute, XListenerSet,
-                    Service, or AgentgatewayBackend resources
+                    Service, AgentgatewayBackend, or InferencePool resources
                   rule: self.all(r, (r.kind == 'Service' && r.group == '') || (r.kind
                     == 'AgentgatewayBackend' && r.group == 'agentgateway.dev') ||
                     (r.kind in ['Gateway', 'HTTPRoute'] && r.group == 'gateway.networking.k8s.io')
-                    || (r.kind == 'XListenerSet' && r.group == 'gateway.networking.x-k8s.io'))
+                    || (r.kind == 'XListenerSet' && r.group == 'gateway.networking.x-k8s.io')
+                    || (r.kind == 'InferencePool' && r.group == 'inference.networking.k8s.io'))
                 - message: Only one Kind of targetRef can be set on one policy
                   rule: self.all(l1, !self.exists(l2, l1.kind != l2.kind))
               traffic:
