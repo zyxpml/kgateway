@@ -103,7 +103,7 @@ runs:
         helm upgrade -i -n kgateway-system kgateway ./install/helm/kgateway/ \
           --create-namespace \
           ${EXPERIMENTAL_FLAG} \
-          --set image.tag=${VERSION} --set image.registry=${IMAGE_REGISTRY} \
+          --set image.registry=${IMAGE_REGISTRY:-ghcr.io/kgateway-dev}
           ${INFERENCE_EXT_FLAG} \
           ${ADDITIONAL_VALUES}
         
