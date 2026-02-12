@@ -120,10 +120,8 @@ spec:
             - name: KGW_ENABLE_WAYPOINT
               value: "true"
             {{- end }}
-            {{- if .Values.controller.xds.tls.enabled }}
-            - name: KGW_XDS_TLS_ENABLED
-              value: "true"
-            {{- end }}
+            - name: KGW_XDS_TLS
+              value: {{ .Values.controller.xds.tls.enabled | quote }}
             - name: POD_NAMESPACE
               valueFrom:
                 fieldRef:
@@ -135,12 +133,17 @@ spec:
             - name: xds-tls
               mountPath: /etc/xds-tls
               readOnly: true
+            - name: xds-tls-temp
+              mountPath: /tmp/kgateway-xds-tls
           {{- end }}
       {{- if .Values.controller.xds.tls.enabled }}
       volumes:
         - name: xds-tls
           secret:
             secretName: kgateway-xds-cert
+            optional: true
+        - name: xds-tls-temp
+          emptyDir: {}
       {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:

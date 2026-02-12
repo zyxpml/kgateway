@@ -33,10 +33,10 @@ import (
 	"github.com/kgateway-dev/kgateway/v2/pkg/deployer"
 	"github.com/kgateway-dev/kgateway/v2/pkg/kgateway/admin"
 	"github.com/kgateway-dev/kgateway/v2/pkg/kgateway/agentgatewaysyncer"
+	certmanager "github.com/kgateway-dev/kgateway/v2/pkg/kgateway/cert_manager"
 	"github.com/kgateway-dev/kgateway/v2/pkg/kgateway/controller"
 	"github.com/kgateway-dev/kgateway/v2/pkg/kgateway/proxy_syncer"
 	"github.com/kgateway-dev/kgateway/v2/pkg/kgateway/wellknown"
-	"github.com/kgateway-dev/kgateway/v2/pkg/kgateway/xds"
 	"github.com/kgateway-dev/kgateway/v2/pkg/krtcollections"
 	"github.com/kgateway-dev/kgateway/v2/pkg/logging"
 	"github.com/kgateway-dev/kgateway/v2/pkg/metrics"
@@ -379,8 +379,9 @@ func (s *setup) Start(ctx context.Context) error {
 	// and the Gateway controller to kick reconciliation on cert changes.
 	var certWatcher *certwatcher.CertWatcher
 	if s.globalSettings.XdsTLS {
+		// Use the bootstrap wrapper to ensure certificates exist before watching
 		var err error
-		certWatcher, err = certwatcher.New(xds.TLSCertPath, xds.TLSKeyPath)
+		certWatcher, err = certmanager.NewCertWatcherWithBootstrap(ctx, s.apiClient, s.globalSettings.XdsServiceName)
 		if err != nil {
 			return err
 		}
