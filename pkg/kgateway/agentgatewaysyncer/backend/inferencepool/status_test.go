@@ -13,10 +13,13 @@ import (
 	"istio.io/istio/pkg/kube/krt/krttest"
 	meta "k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/utils/ptr"
 	inf "sigs.k8s.io/gateway-api-inference-extension/api/v1"
 	gwv1 "sigs.k8s.io/gateway-api/apis/v1"
+	gwxv1a1 "sigs.k8s.io/gateway-api/apisx/v1alpha1"
 
 	"github.com/kgateway-dev/kgateway/v2/pkg/apiclient/fake"
 	"github.com/kgateway-dev/kgateway/v2/pkg/kgateway/wellknown"
@@ -344,10 +347,10 @@ func TestUpdatePoolStatus_WithReference_WithErrors(t *testing.T) {
 func TestUpdatePoolStatus_DeleteRoute(t *testing.T) {
 	// Set up the context, controller name, namespace, pool name, and route UID
 	ctx := t.Context()
-	controllerName := "test-controller"
 	ns := "default"
 	poolName := "my-pool"
 	poolNN := types.NamespacedName{Namespace: ns, Name: poolName}
+	controllerName := "test-controller"
 	gwName := "my-gateway"
 	routeUID := types.UID("uid1")
 
@@ -376,7 +379,7 @@ func TestUpdatePoolStatus_DeleteRoute(t *testing.T) {
 								BackendObjectReference: gwv1.BackendObjectReference{
 									Group: ptr.To(gwv1.Group(inf.GroupVersion.Group)),
 									Kind:  ptr.To(gwv1.Kind(wellknown.InferencePoolKind)),
-									Name:  gwv1.ObjectName(poolName),
+									Name:  gwv1.ObjectName(poolNN.Name),
 								},
 							},
 						},
@@ -407,7 +410,7 @@ func TestUpdatePoolStatus_DeleteRoute(t *testing.T) {
 		},
 	})
 
-	// Get the mock collection for HTTPRouteIR
+    // Get the mock collection for HTTPRouteIR
 	col := krttest.GetMockCollection[ir.HttpRouteIR](mock)
 	commonCol := &collections.CommonCollections{
 		ControllerName: controllerName,
@@ -614,7 +617,7 @@ func TestReferencedGateways(t *testing.T) {
 			},
 		},
 	}
-	gws := referencedGateways([]ir.HttpRouteIR{route1, route2, route3}, poolNN)
+	gws := referencedGateways([]ir.HttpRouteIR{route1, route2, route3}, poolNN, nil)
 	assert.Equal(t, map[types.NamespacedName]struct{}{
 		gw1: {},
 		gw2: {},
@@ -662,6 +665,7 @@ func TestIsPoolBackend(t *testing.T) {
 	be.Namespace = &sameNS
 	assert.True(t, isPoolBackend(be, poolNN))
 
+	
 	// Wrong group/kind
 	wrongGroup := gwv1.Group("wrong")
 	be.Group = &wrongGroup
@@ -747,4 +751,100 @@ func TestBuildResolvedRefsCondition(t *testing.T) {
 	errs = append(errs, fmt.Errorf("another error"))
 	c = buildResolvedRefsCondition(gen, errs)
 	assert.Equal(t, "InferencePool has 2 errors: test error; another error", c.Message)
+}
+
+func TestReferencedGateways_ListenerSet(t *testing.T) {
+	scheme := runtime.NewScheme()
+
+	require.NoError(t, gwv1.AddToScheme(scheme))
+	require.NoError(t, gwxv1a1.AddToScheme(scheme))
+
+	ns := "default"
+	gwName := "gw1"
+	lsName := "ls1"
+	poolNN := types.NamespacedName{Namespace: ns, Name: "my-pool"}
+
+	gw := &gwv1.Gateway{
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace: ns,
+			Name:      gwName,
+		},
+		Spec: gwv1.GatewaySpec{
+			GatewayClassName: "test-class",
+			Listeners: []gwv1.Listener{{
+				Name:     "http",
+				Port:     80,
+				Protocol: gwv1.HTTPProtocolType,
+			}},
+		},
+	}
+	gw.SetGroupVersionKind(schema.GroupVersionKind{
+		Group:   gwv1.GroupName,
+		Version: "v1",
+		Kind:    wellknown.GatewayKind,
+	})
+
+	ls := &gwxv1a1.XListenerSet{
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace: ns,
+			Name:      lsName,
+		},
+		Spec: gwxv1a1.ListenerSetSpec{
+			ParentRef: gwxv1a1.ParentGatewayReference{
+				Group: ptr.To(gwv1.Group(gwv1.GroupName)),
+				Kind:  ptr.To(gwv1.Kind(wellknown.GatewayKind)),
+				Name:  gwv1.ObjectName(gwName),
+			},
+		},
+	}
+	ls.SetGroupVersionKind(wellknown.XListenerSetGVK)
+
+	route := &gwv1.HTTPRoute{
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace: ns,
+			Name:      "route-using-ls",
+		},
+		Spec: gwv1.HTTPRouteSpec{
+			CommonRouteSpec: gwv1.CommonRouteSpec{
+				ParentRefs: []gwv1.ParentReference{
+					{
+						Group: ptr.To(gwv1.Group(gwv1.GroupName)),
+						Kind:  ptr.To(gwv1.Kind(wellknown.XListenerSetKind)),
+						Name:  gwv1.ObjectName(lsName),
+					},
+				},
+			},
+			Rules: []gwv1.HTTPRouteRule{
+				{
+					BackendRefs: []gwv1.HTTPBackendRef{
+						{
+							BackendRef: gwv1.BackendRef{
+								BackendObjectReference: gwv1.BackendObjectReference{
+									Group: ptr.To(gwv1.Group(inf.GroupVersion.Group)),
+									Kind:  ptr.To(gwv1.Kind(wellknown.InferencePoolKind)),
+									Name:  gwv1.ObjectName(poolNN.Name),
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	routeIR := ir.HttpRouteIR{
+		ObjectSource: ir.ObjectSource{
+			Group:     gwv1.SchemeGroupVersion.Group,
+			Kind:      "HTTPRoute",
+			Namespace: ns,
+			Name:      "route-using-ls",
+		},
+		SourceObject: route,
+	}
+
+	commonCol := &collections.CommonCollections{}
+
+	gws := referencedGateways([]ir.HttpRouteIR{routeIR}, poolNN, commonCol)
+
+	assert.Len(t, gws, 0)
 }
