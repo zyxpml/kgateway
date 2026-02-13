@@ -124,6 +124,25 @@ spec:
 `,
 		},
 		{
+			name: "BackendConfigPolicy: verifySubjectAltNames requires root CA",
+			input: `---
+apiVersion: gateway.kgateway.dev/v1alpha1
+kind: BackendConfigPolicy
+metadata:
+  name: backend-config-invalid-san
+spec:
+  targetRefs:
+  - group: ""
+    kind: Service
+    name: test-service
+  tls:
+    verifySubjectAltNames:
+    - "example.com"
+`,
+			// wantErrors is a regex; escape '.' in files.rootCA to match the literal field name
+			wantErrors: []string{`If verifySubjectAltNames is specified, a root CA must be provided via secretRef, files\.rootCA, or wellKnownCACertificates`},
+		},
+		{
 			name: "BackendConfigPolicy: HTTP2 protocol options with invalid integer values",
 			input: `---
 apiVersion: gateway.kgateway.dev/v1alpha1

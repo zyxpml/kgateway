@@ -270,17 +270,6 @@ func TestTranslateTLSConfig(t *testing.T) {
 			},
 		},
 		{
-			name: "should error with san and no rootca",
-			tlsConfig: &kgateway.TLS{
-				Files: &kgateway.TLSFiles{
-					TLSCertificate: ptr.To(CACert),
-					TLSKey:         ptr.To(TLSKey),
-				},
-				VerifySubjectAltNames: []string{"test.example.com"},
-			},
-			wantErr: true,
-		},
-		{
 			name: "should error with only cert and no key",
 			tlsConfig: &kgateway.TLS{
 				Files: &kgateway.TLSFiles{
@@ -457,6 +446,29 @@ func TestTranslateTLSConfig(t *testing.T) {
 				},
 				Sni: "test.example.com",
 			},
+		},
+		{
+			name: "verifySubjectAltNames specified but secret is missing ca.crt",
+			tlsConfig: &kgateway.TLS{
+				VerifySubjectAltNames: []string{"example.com"},
+				SecretRef: &corev1.LocalObjectReference{
+					Name: "empty-secret",
+				},
+			},
+			secret: &ir.Secret{
+				ObjectSource: ir.ObjectSource{
+					Group:     "",
+					Kind:      "Secret",
+					Namespace: "default",
+					Name:      "empty-secret",
+				},
+				Obj: &corev1.Secret{},
+				Data: map[string][]byte{
+					"tls.crt": []byte(CACert),
+					"tls.key": []byte(TLSKey),
+				},
+			},
+			wantErr: true,
 		},
 	}
 
