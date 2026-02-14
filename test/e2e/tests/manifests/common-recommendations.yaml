@@ -12,7 +12,6 @@
 
 image:
   registry: ghcr.io/kgateway-dev
-
 # Configuration for the kgateway controller pod
 controller:
   # we need to be able to troubleshoot failures using logs; when users encounter problems enabling debug logging is
