@@ -35,9 +35,9 @@ var (
 	}
 
 	// test cases
+	// Note: CurlPodManifest removed - using native Go HTTP instead
 	setup = base.TestCase{
 		Manifests: []string{
-			testdefaults.CurlPodManifest,
 			gatewayWithRouteManifest,
 		},
 	}
@@ -74,18 +74,22 @@ func (s *testingSuite) TestHeadlessService() {
 }
 
 func (s *testingSuite) assertSuccessfulResponse() {
+	// Use native Go HTTP assertions instead of curl pod.
+	// Note: The gateway service must be accessible from the test runner.
+	// In cluster environments, this typically means using the service FQDN
+	// which the test runner can resolve (requires cluster DNS access or
+	// port-forwarding for external test runners).
 	for _, port := range []int{listenerHighPort, listenerLowPort} {
-		s.TestInstallation.AssertionsT(s.T()).AssertEventualCurlResponse(
-			s.Ctx,
-			testdefaults.CurlPodExecOpt,
-			[]curl.Option{
-				curl.WithHost(kubeutils.ServiceFQDN(proxyObjectMeta)),
-				curl.WithHostHeader("example.com"),
-				curl.WithPort(port),
-			},
-			&testmatchers.HttpResponse{
-				StatusCode: http.StatusOK,
-				Body:       gomega.ContainSubstring(testdefaults.NginxResponse),
-			})
-	}
+	s.BaseTestingSuite.TestInstallation.Assertions.AssertEventualCurlResponseNative(
+		s.BaseTestingSuite.Ctx,
+		[]curl.Option{
+			curl.WithHost(kubeutils.ServiceFQDN(proxyObjectMeta)),
+			curl.WithHostHeader("example.com"),
+			curl.WithPort(port),
+		},
+		&testmatchers.HttpResponse{
+			StatusCode: http.StatusOK,
+			Body:       gomega.ContainSubstring(testdefaults.NginxResponse),
+		},
+	)
 }
